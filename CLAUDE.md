@@ -40,13 +40,35 @@ supabase gen types typescript --linked \
 
 Trois briques qui vivent a des rythmes differents — ne pas les confondre :
 
-1. **Application Next.js (Vercel)** — feed public sans compte (SEO + decouverte), plus un dashboard "Pour toi" reserve aux comptes. Auth Supabase par magic link. La session est rafraichie par `src/proxy.ts` — Next 16 a deprecie la convention `middleware.ts`, ne pas la reintroduire. PWA (manifest + service worker) requise pour le push.
+1. **Application Next.js (Vercel)** — feed public sans compte (SEO + decouverte), plus un dashboard "Pour toi" reserve aux comptes. **Identite : Clerk**, pas Supabase Auth — le cahier des charges dit encore l'inverse, c'est le code qui fait foi. Supabase ne reste que la base de donnees. `src/proxy.ts` porte `clerkMiddleware` (Next 16 a deprecie la convention `middleware.ts`, ne pas la reintroduire). PWA (manifest + service worker) requise pour le push.
 2. **Collecte (GitHub Actions, cron 2x/jour)** — script Node autonome : fetch des sources → parsing → fingerprint (titre+entreprise+url normalises) pour la dedup → categorisation → insertion dans Supabase. Tourne **hors** de l'app Next.js, avec ses propres secrets GitHub.
 3. **Envoi push (Vercel Cron, 1x/jour a 9h heure Benin)** — parcourt les profils, calcule les offres du jour, envoie via `web-push` aux `push_subscriptions`.
 
 Le score de matching (`categorie` 50 pts + recouvrement de stack 40 pts + localisation/remote 10 pts) se calcule **a la volee cote serveur**, jamais stocke en base. Pas de table de score.
 
 La categorisation est **regles mots-cles d'abord, IA en fallback seulement** (Groq free tier ou Ollama local). C'est ce qui garde le cout a zero : ne pas inverser cet ordre.
+
+## Authentification
+
+Clerk est l'autorite d'identite ; Supabase valide ses jetons en fournisseur tiers
+(`supabase/config.toml`, section `auth.third_party.clerk`, domaine
+`national-finch-9487.clerk.accounts.dev`).
+
+Trois pieges qui se manifestent tous par la meme chose — **une liste vide, jamais une
+erreur** :
+
+- Un identifiant Clerk est une chaine (`user_2abc...`). Les politiques RLS lisent
+  `auth.jwt() ->> 'sub'` et **jamais `auth.uid()`**, qui convertirait le claim en uuid,
+  echouerait, et refuserait tout en silence.
+- Le jeton doit porter le claim `role: "authenticated"`, configure cote Clerk. Sans lui la
+  requete arrive en role `anon` et aucune politique ne s'applique.
+- Un client Supabase construit sans jeton n'echoue pas : il lit en `anon`. En debug,
+  toujours verifier le jeton avant de soupconner la donnee.
+
+`developer_profiles.id` et `push_subscriptions.user_id` sont des `text` **sans clef
+etrangere** : rien ne garantit qu'un profil corresponde a un compte vivant, et la
+suppression d'un compte Clerk ne cascade pas. Un webhook Clerk de nettoyage reste a
+ecrire, sinon les profils orphelins s'accumulent.
 
 ## Contraintes non negociables
 
