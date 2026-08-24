@@ -83,6 +83,18 @@ ecrire, sinon les profils orphelins s'accumulent.
 
 Candidature integree, CV/lettre de motivation, matching entreprise → candidat, multi-langue, back-office admin, favoris, statistiques marche. Ne pas les anticiper dans le schema ni dans les ecrans.
 
+## Dette a solder avant la mise en production
+
+**Toutes les cles du projet doivent etre regenerees** avant l'ouverture aux vrais
+utilisateurs : cles Supabase (anon et service_role) et `CLERK_SECRET_KEY` ont transite par
+un canal non maitrise le 24 aout 2026. Decision assumee de Mohamed : on ne regenere pas en
+cours de sprint, la base est vide et aucun compte n'existe. Le point de non-retour est la
+premiere donnee reelle, pas la fin du developpement.
+
+Regeneration = tableau de bord Supabase (Project Settings > API Keys) et tableau de bord
+Clerk, puis report dans `.env.local`, `.env` et les variables Vercel, puis redeploiement.
+Oublier Vercel laisse la production sur des cles revoquees.
+
 ## Taches manuelles (Mohamed, non automatisables)
 
 Creation du projet Supabase et cles API, inscription Jooble et cle API, secrets GitHub Actions et variables Vercel, generation des cles VAPID (`npx web-push generate-vapid-keys`), test reel des notifications sur Android, relecture d'un echantillon d'offres categorisees. Ne pas tenter de les contourner : signaler qu'elles bloquent et attendre.
