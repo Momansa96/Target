@@ -1,47 +1,18 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
+import { clerkMiddleware } from '@clerk/nextjs/server'
 
 /**
- * Rafraichit la session Supabase a chaque requete.
+ * Clerk lit la session a chaque requete et l'expose a auth() cote serveur.
  *
- * Les Server Components ne peuvent pas ecrire de cookie : sans ce proxy,
- * un jeton expire ne serait jamais renouvele et l'utilisateur se retrouverait
- * deconnecte au bout d'une heure, sans action de sa part.
+ * Aucune route n'est protegee ici : le feed d'offres doit rester accessible
+ * sans compte, c'est le canal de decouverte et de referencement du produit.
+ * Les pages reservees verifient la session individuellement.
  */
-export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request })
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          response = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          )
-        },
-      },
-    },
-  )
-
-  // getUser() et non getSession() : seul getUser() revalide le jeton aupres du
-  // serveur Supabase. getSession() se contente de lire le cookie, qu'un client
-  // peut forger.
-  await supabase.auth.getUser()
-
-  return response
-}
+export default clerkMiddleware()
 
 export const config = {
   matcher: [
-    // Tout sauf les fichiers statiques et les images : inutile de rafraichir
-    // une session pour servir une icone.
+    // Tout sauf les fichiers statiques : inutile de resoudre une session pour
+    // servir une icone.
     '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
