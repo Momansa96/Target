@@ -12,15 +12,35 @@ Le cahier des charges complet — modele de donnees, sources, algorithme de matc
 
 ## Etat du depot
 
-Depot vide : aucun commit, aucun code. Seul `balise-cahier-des-charges.md` existe. Le scaffold Next.js reste a faire (jour 1 du sprint). Tant qu'il n'existe pas, il n'y a ni commande de build, ni lint, ni test — les renseigner ici des que le projet est initialise.
+Scaffold Next.js 16.3.2 en place (TypeScript, Tailwind, App Router, `src/`, alias `@/*`). Base Supabase creee, liee et migree. Pas encore de tests ni de deploiement Vercel.
 
-Commandes attendues apres scaffold (`create-next-app`) : `npm run dev`, `npm run build`, `npm run lint`.
+## Commandes
+
+```
+pnpm dev      # serveur de developpement
+pnpm build    # build de production ; c'est lui qui genere .next/types
+pnpm lint     # eslint
+```
+
+**pnpm, pas npm.** Trois `npm install` d'affilee ont echoue en `ETIMEDOUT` sur `registry.npmjs.org` alors que le meme reseau repondait aux requetes courtes ; pnpm est passe du premier coup. Le depot ne porte qu'un `pnpm-lock.yaml` : installer avec npm regenererait un arbre de dependances different de celui qui a ete verifie.
+
+`tsc --noEmit` seul echoue sur `LayoutProps` tant qu'aucun build n'a tourne : Next 16 genere ce type dans `.next/types`. Le typecheck utile est celui integre a `pnpm build`, pas un `tsc` isole.
+
+Base de donnees, projet `dmlyivkcdwfvhzcbecqc` (region West EU) :
+
+```
+supabase db push                              # applique supabase/migrations/
+supabase gen types typescript --linked \
+  > src/types/database.types.ts               # regenere les types depuis la base reelle
+```
+
+`src/types/database.types.ts` est **genere**, jamais edite a la main : le rejouer apres toute migration evite que les types divergent du schema en silence.
 
 ## Architecture cible
 
 Trois briques qui vivent a des rythmes differents — ne pas les confondre :
 
-1. **Application Next.js (Vercel)** — feed public sans compte (SEO + decouverte), plus un dashboard "Pour toi" reserve aux comptes. Auth Supabase par magic link. PWA (manifest + service worker) requise pour le push.
+1. **Application Next.js (Vercel)** — feed public sans compte (SEO + decouverte), plus un dashboard "Pour toi" reserve aux comptes. Auth Supabase par magic link. La session est rafraichie par `src/proxy.ts` — Next 16 a deprecie la convention `middleware.ts`, ne pas la reintroduire. PWA (manifest + service worker) requise pour le push.
 2. **Collecte (GitHub Actions, cron 2x/jour)** — script Node autonome : fetch des sources → parsing → fingerprint (titre+entreprise+url normalises) pour la dedup → categorisation → insertion dans Supabase. Tourne **hors** de l'app Next.js, avec ses propres secrets GitHub.
 3. **Envoi push (Vercel Cron, 1x/jour a 9h heure Benin)** — parcourt les profils, calcule les offres du jour, envoie via `web-push` aux `push_subscriptions`.
 
