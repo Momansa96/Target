@@ -50,9 +50,20 @@ La categorisation est **regles mots-cles d'abord, IA en fallback seulement** (Gr
 
 ## Authentification
 
-Clerk est l'autorite d'identite ; Supabase valide ses jetons en fournisseur tiers
-(`supabase/config.toml`, section `auth.third_party.clerk`, domaine
-`national-finch-9487.clerk.accounts.dev`).
+Clerk est l'autorite d'identite ; Supabase valide ses jetons en fournisseur tiers.
+Domaine de l'instance de developpement : `national-finch-9487.clerk.accounts.dev`.
+
+**`supabase config push` ne pousse pas `[auth.third_party.*]`.** La section existe dans
+`config.toml` et ne vaut que pour un Supabase local ; sur un projet heberge elle est
+ignoree en silence, et la commande annonce quand meme "Remote Auth config is up to date".
+Le fournisseur se declare dans le tableau de bord, Authentication > Third Party Auth.
+Symptome si on l'oublie : `PGRST301 — No suitable key was found to decode the JWT`, avec
+un jeton pourtant parfaitement valide.
+
+Pour tester la chaine sans navigateur : creer un utilisateur via l'API Clerk
+(`POST /v1/users`), ouvrir une session (`POST /v1/sessions`), minter un jeton
+(`POST /v1/sessions/<id>/tokens`), puis s'en servir en `Authorization: Bearer` contre
+l'API REST Supabase. **Le jeton ne vit que 60 secondes** : le minter juste avant l'appel.
 
 Trois pieges qui se manifestent tous par la meme chose — **une liste vide, jamais une
 erreur** :
