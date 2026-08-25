@@ -1,0 +1,160 @@
+import { createClient } from '@supabase/supabase-js'
+
+import type { Database, JobInsert, RawJob, SourceRow } from './types.ts'
+import { categorize } from './categorize.ts'
+import { fingerprint } from './fingerprint.ts'
+import { fetchJooble } from './sources/jooble.ts'
+import { fetchRemoteOk } from './sources/remoteok.ts'
+import { fetchWeWorkRemotely } from './sources/we-work-remotely.ts'
+
+/**
+ * Collecte : lit les sources actives, recupere les offres, les categorise, puis
+ * les insere en ignorant les doublons.
+ *
+ * Lance par GitHub Actions deux fois par jour. En local :
+ *   node --env-file=.env.local scripts/collect/index.ts
+ *
+ * Tourne avec la cle service_role : il ecrit dans jobs, ou aucune politique RLS
+ * n'autorise l'ecriture.
+ */
+
+const SUPABASE_URL = requireEnv('NEXT_PUBLIC_SUPABASE_URL')
+const SERVICE_ROLE_KEY = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
+
+function requireEnv(name: string): string {
+  const value = process.env[name]
+  // Echec immediat et nomme : sans cela, le script tournerait, n'ecrirait rien,
+  // et le job GitHub Actions passerait au vert sur une collecte vide.
+  if (!value) throw new Error(`Variable d'environnement absente : ${name}`)
+  return value
+}
+
+const supabase = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
+
+/**
+ * Aiguillage source -> adaptateur, par domaine de l'URL enregistree.
+ *
+ * Le nom de la source ne sert pas de cle : il est affiche a l'utilisateur et
+ * peut etre reformule, alors que l'URL definit techniquement la source.
+ */
+async function fetchSource(source: SourceRow): Promise<RawJob[]> {
+  const host = new URL(source.url).host.replace(/^www\./, '')
+
+  switch (host) {
+    case 'remoteok.com':
+      return fetchRemoteOk(source.url)
+    case 'weworkremotely.com':
+      return fetchWeWorkRemotely(source.url)
+    case 'jooble.org': {
+      const apiKey = process.env.JOOBLE_API_KEY
+      if (!apiKey) {
+        throw new Error('JOOBLE_API_KEY absente : source Jooble ignorable, pas silencieuse')
+      }
+      return fetchJooble(apiKey, 'Benin')
+    }
+    default:
+      throw new Error(`Aucun adaptateur pour le domaine ${host}`)
+  }
+}
+
+async function main(): Promise<void> {
+  const { data: sources, error } = await supabase
+    .from('sources')
+    .select('*')
+    .eq('active', true)
+
+  if (error) throw new Error(`Lecture des sources impossible : ${error.message}`)
+  if (!sources?.length) throw new Error('Aucune source active : rien a collecter')
+
+  let echecs = 0
+  let insereesTotal = 0
+
+  for (const source of sources) {
+    try {
+      const brutes = await fetchSource(source)
+      const { rows, rejetees } = prepare(brutes, source.id)
+
+      // ignoreDuplicates avec onConflict sur fingerprint : la deduplication est
+      // portee par la contrainte d'unicite de la base, pas par une lecture
+      // prealable. Deux executions concurrentes du cron liraient toutes deux
+      // avant que l'autre n'ecrive et inserereaient le meme doublon.
+      const { data, error: insertError } = await supabase
+        .from('jobs')
+        .upsert(rows, { onConflict: 'fingerprint', ignoreDuplicates: true })
+        .select('id')
+
+      if (insertError) throw new Error(insertError.message)
+
+      const inserees = data?.length ?? 0
+      insereesTotal += inserees
+      console.log(
+        `[collecte] source="${source.name}" recuperees=${brutes.length} ` +
+          `retenues=${rows.length} rejetees=${rejetees} inserees=${inserees}`,
+      )
+
+      await supabase
+        .from('sources')
+        .update({ last_fetched_at: new Date().toISOString() })
+        .eq('id', source.id)
+    } catch (cause) {
+      echecs++
+      // Motif stable et greppable : une source qui change de format doit se
+      // voir dans le journal du job, pas se deviner a la baisse du volume.
+      console.error(
+        `[collecte] ECHEC source="${source.name}" url="${source.url}" — ` +
+          `${cause instanceof Error ? cause.message : String(cause)}`,
+      )
+    }
+  }
+
+  console.log(`[collecte] terminee inserees=${insereesTotal} sources_en_echec=${echecs}`)
+
+  // Sortie non nulle des qu'une source echoue : un pipeline vert sur une
+  // collecte partielle laisserait le feed vieillir sans que personne ne le voie.
+  if (echecs > 0) process.exitCode = 1
+}
+
+function prepare(brutes: RawJob[], sourceId: string): { rows: JobInsert[]; rejetees: number } {
+  const rows: JobInsert[] = []
+  const vues = new Set<string>()
+  let rejetees = 0
+
+  for (const brute of brutes) {
+    const { category, stackTags, level } = categorize(brute)
+
+    // Une offre non categorisable avec confiance est rejetee, jamais rangee
+    // dans une categorie par defaut qui polluerait le feed de tous les profils.
+    if (!category) {
+      rejetees++
+      continue
+    }
+
+    const empreinte = fingerprint(brute.title, brute.company, brute.originalUrl)
+    // Dedoublonnage a l'interieur d'un meme lot : upsert refuse un tableau
+    // contenant deux fois la meme cle de conflit.
+    if (vues.has(empreinte)) continue
+    vues.add(empreinte)
+
+    rows.push({
+      source_id: sourceId,
+      title: brute.title,
+      company: brute.company,
+      description: brute.description,
+      category,
+      stack_tags: stackTags,
+      location: brute.location,
+      remote: brute.remote,
+      contract_type: brute.contractType,
+      level: brute.level ?? level,
+      original_url: brute.originalUrl,
+      fingerprint: empreinte,
+      published_at: brute.publishedAt,
+    })
+  }
+
+  return { rows, rejetees }
+}
+
+await main()
