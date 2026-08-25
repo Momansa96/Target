@@ -1,60 +1,6 @@
 import type { ExperienceLevel, JobCategory } from './types.ts'
+import { STACK_VOCABULARY } from '../../src/lib/stack.ts'
 import { normalize } from './text.ts'
-
-/**
- * Vocabulaire de technologies reconnu.
- *
- * Cle = forme canonique stockee dans jobs.stack_tags et comparee a la stack du
- * profil ; valeurs = ecritures rencontrees dans les annonces. Les deux cotes du
- * matching doivent parler le meme vocabulaire, sinon le score reste a zero sans
- * que rien ne le signale.
- */
-const STACK_VOCABULARY: Record<string, string[]> = {
-  'react': ['react', 'react.js', 'reactjs'],
-  'react native': ['react native', 'react-native'],
-  'vue.js': ['vue', 'vue.js', 'vuejs', 'nuxt'],
-  'angular': ['angular'],
-  'svelte': ['svelte', 'sveltekit'],
-  'next.js': ['next.js', 'nextjs'],
-  'typescript': ['typescript', 'ts'],
-  'javascript': ['javascript', 'js'],
-  'node.js': ['node', 'node.js', 'nodejs'],
-  'python': ['python'],
-  'django': ['django'],
-  'flask': ['flask'],
-  'fastapi': ['fastapi'],
-  'php': ['php'],
-  'laravel': ['laravel'],
-  'symfony': ['symfony'],
-  'wordpress': ['wordpress'],
-  'ruby': ['ruby'],
-  'rails': ['rails', 'ruby on rails'],
-  'java': ['java'],
-  'spring': ['spring', 'spring boot'],
-  'kotlin': ['kotlin'],
-  'swift': ['swift'],
-  'flutter': ['flutter'],
-  'dart': ['dart'],
-  // "go" seul est ecarte : le mot anglais courant produisait un tag Go sur des
-  // annonces de marketing. Perdre quelques offres Go redigees "Go" coute moins
-  // cher qu'un tag faux sur tout le feed.
-  'go': ['golang', 'go lang'],
-  'rust': ['rust'],
-  'c#': ['c#', '.net', 'dotnet', 'asp.net'],
-  'elixir': ['elixir', 'phoenix'],
-  'graphql': ['graphql'],
-  'postgresql': ['postgresql', 'postgres'],
-  'mysql': ['mysql', 'mariadb'],
-  'mongodb': ['mongodb', 'mongo'],
-  'redis': ['redis'],
-  'docker': ['docker'],
-  'kubernetes': ['kubernetes', 'k8s'],
-  'terraform': ['terraform'],
-  'aws': ['aws', 'amazon web services'],
-  'gcp': ['gcp', 'google cloud'],
-  'azure': ['azure'],
-  'tailwind': ['tailwind', 'tailwindcss'],
-}
 
 /**
  * Regles de categorisation, evaluees dans l'ordre.
