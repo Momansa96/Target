@@ -20,7 +20,13 @@ Scaffold Next.js 16.3.2 en place (TypeScript, Tailwind, App Router, `src/`, alia
 pnpm dev      # serveur de developpement
 pnpm build    # build de production ; c'est lui qui genere .next/types
 pnpm lint     # eslint
+pnpm test     # node --test sur scripts/**/*.test.ts
+pnpm collect  # collecte manuelle des offres
 ```
+
+`pnpm collect` lit `.env.local` puis `.env` via `--env-file-if-exists`, ce qui laisse la
+meme commande fonctionner en CI ou les variables viennent des secrets GitHub. Ne pas la
+remplacer par `--env-file` : le fichier absent ferait echouer le job.
 
 **pnpm, pas npm.** Trois `npm install` d'affilee ont echoue en `ETIMEDOUT` sur `registry.npmjs.org` alors que le meme reseau repondait aux requetes courtes ; pnpm est passe du premier coup. Le depot ne porte qu'un `pnpm-lock.yaml` : installer avec npm regenererait un arbre de dependances different de celui qui a ete verifie.
 
@@ -80,6 +86,32 @@ erreur** :
 etrangere** : rien ne garantit qu'un profil corresponde a un compte vivant, et la
 suppression d'un compte Clerk ne cascade pas. Un webhook Clerk de nettoyage reste a
 ecrire, sinon les profils orphelins s'accumulent.
+
+## Collecte et categorisation
+
+Les regles mots-cles tranchent d'abord, le modele de langage ne voit que le reste
+(environ six offres sur 99 chez RemoteOK). **Ne jamais inverser cet ordre** : c'est lui qui
+garde le cout a zero. Sans `GROQ_API_KEY`, le repli s'annonce desactive dans le journal et
+les offres non classees sont rejetees, comme avant son introduction.
+
+Deux pieges mesures sur les flux reels, a ne pas defaire :
+
+- **Les tags de RemoteOK ne discriminent rien** : 91 offres sur 99 portent `dev`, une
+  annonce d'influenceur y est taguee `golang`. `RawJob.tagsAreCurated` distingue les
+  sources dont les tags decrivent vraiment le poste (`<skills>` de We Work Remotely) de
+  celles ou ils sont du bruit.
+- **La description ne sert jamais a categoriser**, seulement a completer la stack d'une
+  offre sans tags : une annonce non technique cite volontiers les technologies de
+  l'entreprise.
+
+Le vocabulaire de stack vit dans `src/lib/stack.ts`, partage avec le formulaire de profil.
+Les deux cotes du matching doivent parler la meme langue, sinon l'intersection est vide et
+le score reste a zero sans qu'aucune erreur ne le signale. Pas d'abreviation de deux
+lettres dans les variantes : `js` matche a l'interieur de `node.js`.
+
+Une source qui echoue fait sortir le script en code 1. Si une cle tarde, desactiver la
+source via `sources.active` plutot que laisser le pipeline rouge en permanence : une alerte
+qui crie tous les jours ne sera plus lue.
 
 ## Contraintes non negociables
 
