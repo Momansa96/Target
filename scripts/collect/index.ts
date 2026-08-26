@@ -91,30 +91,35 @@ async function main(): Promise<void> {
 
   const ia = buildAiCategorizer()
   let echecs = 0
-  let insereesTotal = 0
+  let ecritesTotal = 0
 
   for (const source of sources) {
     try {
       const brutes = await fetchSource(source)
       const { rows, rejetees, rattrapees } = await prepare(brutes, source.id, ia)
 
-      // ignoreDuplicates avec onConflict sur fingerprint : la deduplication est
-      // portee par la contrainte d'unicite de la base, pas par une lecture
-      // prealable. Deux executions concurrentes du cron liraient toutes deux
-      // avant que l'autre n'ecrive et inserereaient le meme doublon.
+      // onConflict sur fingerprint : la deduplication est portee par la
+      // contrainte d'unicite de la base et non par une lecture prealable. Deux
+      // executions concurrentes du cron liraient toutes deux avant que l'autre
+      // n'ecrive, et insereraient le meme doublon.
+      //
+      // Les lignes existantes sont mises a jour, pas ignorees. Sans cela, toute
+      // amelioration de la categorisation ou tout champ ajoute — le logo, par
+      // exemple — ne s'appliquerait qu'aux offres futures, et le feed melerait
+      // durablement deux qualites de donnees sans qu'on puisse les distinguer.
       const { data, error: insertError } = await supabase
         .from('jobs')
-        .upsert(rows, { onConflict: 'fingerprint', ignoreDuplicates: true })
+        .upsert(rows, { onConflict: 'fingerprint' })
         .select('id')
 
       if (insertError) throw new Error(insertError.message)
 
-      const inserees = data?.length ?? 0
-      insereesTotal += inserees
+      const ecrites = data?.length ?? 0
+      ecritesTotal += ecrites
       console.log(
         `[collecte] source="${source.name}" recuperees=${brutes.length} ` +
           `retenues=${rows.length} rejetees=${rejetees} rattrapees_ia=${rattrapees} ` +
-          `inserees=${inserees}`,
+          `ecrites=${ecrites}`,
       )
 
       await supabase
@@ -132,9 +137,13 @@ async function main(): Promise<void> {
     }
   }
 
+  // ecrites compte les insertions et les mises a jour ensemble : c'est le total
+  // en base qui dit si le feed grossit, pas le nombre d'ecritures.
+  const { count: total } = await supabase.from('jobs').select('id', { count: 'exact', head: true })
+
   console.log(
-    `[collecte] terminee inserees=${insereesTotal} sources_en_echec=${echecs} ` +
-      `appels_ia=${ia?.callsMade() ?? 0}`,
+    `[collecte] terminee ecrites=${ecritesTotal} total_en_base=${total ?? '?'} ` +
+      `sources_en_echec=${echecs} appels_ia=${ia?.callsMade() ?? 0}`,
   )
 
   // Sortie non nulle des qu'une source echoue : un pipeline vert sur une
@@ -189,6 +198,7 @@ async function prepare(
       contract_type: brute.contractType,
       level: brute.level ?? level,
       original_url: brute.originalUrl,
+      company_logo: brute.companyLogo,
       fingerprint: empreinte,
       published_at: brute.publishedAt,
     })

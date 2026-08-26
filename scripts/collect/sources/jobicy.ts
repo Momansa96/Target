@@ -4,6 +4,7 @@ import { stripHtml } from '../text.ts'
 
 interface JobicyJob {
   id?: number | string
+  companyLogo?: string
   jobTitle?: string
   companyName?: string
   jobExcerpt?: string
@@ -65,6 +66,7 @@ export async function fetchJobicy(endpoint: string): Promise<RawJob[]> {
         contractType: mapContractType(job.jobType?.[0]),
         level: mapLevel(job.jobLevel),
         originalUrl: url,
+        companyLogo: job.companyLogo?.trim() || null,
         publishedAt: job.pubDate ?? null,
         rawTags: job.jobIndustry ?? [],
         // jobIndustry decrit le domaine du poste ("Software Engineering"), pas

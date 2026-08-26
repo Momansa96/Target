@@ -34,7 +34,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
                 required
                 className="peer sr-only"
               />
-              <span className="block rounded-md border border-black/15 px-3 py-1.5 text-sm peer-checked:border-black peer-checked:bg-black peer-checked:text-white dark:border-white/20 dark:peer-checked:border-white dark:peer-checked:bg-white dark:peer-checked:text-black">
+              <span className="block rounded-lg border border-line bg-surface px-3.5 py-1.5 text-sm transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-contrast peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 {option.label}
               </span>
             </label>
@@ -55,7 +55,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
                 required
                 className="peer sr-only"
               />
-              <span className="block rounded-md border border-black/15 px-3 py-1.5 text-sm peer-checked:border-black peer-checked:bg-black peer-checked:text-white dark:border-white/20 dark:peer-checked:border-white dark:peer-checked:bg-white dark:peer-checked:text-black">
+              <span className="block rounded-lg border border-line bg-surface px-3.5 py-1.5 text-sm transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-contrast peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 {option.label}
               </span>
             </label>
@@ -65,7 +65,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-sm font-medium">Vos technologies</legend>
-        <p className="text-xs text-black/55 dark:text-white/55">
+        <p className="text-xs text-muted">
           Ce choix pèse 40 points sur 100 dans le calcul de correspondance. Ne cochez que ce
           que vous voulez réellement pratiquer.
         </p>
@@ -79,7 +79,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
                 defaultChecked={profile?.stack?.includes(tech)}
                 className="peer sr-only"
               />
-              <span className="block rounded-full border border-black/15 px-3 py-1 text-sm peer-checked:border-black peer-checked:bg-black peer-checked:text-white dark:border-white/20 dark:peer-checked:border-white dark:peer-checked:bg-white dark:peer-checked:text-black">
+              <span className="block rounded-full border border-line bg-surface px-3 py-1 text-sm transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-contrast peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 {tech}
               </span>
             </label>
@@ -100,7 +100,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
                 required
                 className="peer sr-only"
               />
-              <span className="block rounded-md border border-black/15 px-3 py-1.5 text-sm peer-checked:border-black peer-checked:bg-black peer-checked:text-white dark:border-white/20 dark:peer-checked:border-white dark:peer-checked:bg-white dark:peer-checked:text-black">
+              <span className="block rounded-lg border border-line bg-surface px-3.5 py-1.5 text-sm transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-contrast peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 {option.label}
               </span>
             </label>
@@ -112,7 +112,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-black px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black"
+          className="rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-accent-contrast transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
           {pending ? 'Enregistrement…' : 'Enregistrer mon profil'}
         </button>
@@ -121,10 +121,10 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
             afficher "enregistre" sur une requete en cours serait un mensonge que
             l'interface persisterait ensuite. */}
         {state.saved && (
-          <p className="text-sm text-green-700 dark:text-green-400">Profil enregistré.</p>
+          <p className="text-sm text-emerald-600 dark:text-emerald-400">Profil enregistré.</p>
         )}
         {state.error && (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {state.error}
           </p>
         )}

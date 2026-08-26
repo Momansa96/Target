@@ -27,6 +27,8 @@ export interface RawJob {
   level: ExperienceLevel | null
   /** Doit pointer vers l'annonce d'origine, sans redirection intermediaire. */
   originalUrl: string
+  /** Absent chez certaines sources : l'interface doit s'en passer sans trou. */
+  companyLogo: string | null
   publishedAt: string | null
   /** Indices de technologies fournis par la source, avant normalisation. */
   rawTags: string[]

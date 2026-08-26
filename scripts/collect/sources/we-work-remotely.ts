@@ -51,6 +51,7 @@ export async function fetchWeWorkRemotely(feedUrl: string): Promise<RawJob[]> {
         contractType: mapContractType(extractTag(item, 'type')),
         level: null,
         originalUrl: link,
+        companyLogo: extractMediaUrl(item),
         publishedAt: parseDate(extractTag(item, 'pubDate')),
         rawTags: [
           ...(skills ? skills.split(',').map((skill) => skill.trim()) : []),
@@ -60,6 +61,11 @@ export async function fetchWeWorkRemotely(feedUrl: string): Promise<RawJob[]> {
       } satisfies RawJob,
     ]
   })
+}
+
+/** Le logo vit dans un attribut, pas dans le texte d'une balise. */
+function extractMediaUrl(item: string): string | null {
+  return item.match(/<media:content url="([^"]+)"/)?.[1] ?? null
 }
 
 function extractTag(item: string, tag: string): string | null {

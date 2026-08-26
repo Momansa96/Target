@@ -113,6 +113,20 @@ Une source qui echoue fait sortir le script en code 1. Si une cle tarde, desacti
 source via `sources.active` plutot que laisser le pipeline rouge en permanence : une alerte
 qui crie tous les jours ne sera plus lue.
 
+## Matching
+
+Le score vit dans `src/lib/matching.ts` : categorie 50, recouvrement de stack 40, lieu ou
+distanciel 10. **Il se calcule a la volee et n'est jamais stocke** — une table de scores
+devrait etre recalculee a chaque modification de profil comme a chaque collecte.
+
+La division se fait par la stack du **profil**, pas par celle de l'offre : c'est la
+couverture des attentes du developpeur qui compte, et une offre exigeant quinze
+technologies dont ses trois ne doit pas etre penalisee pour les douze autres.
+
+`/pour-toi` score les 300 offres les plus recentes en memoire. A revoir au-dela de quelques
+milliers d'offres : il faudra preselectionner en base sur la categorie et le recouvrement
+de tags avant de scorer.
+
 ## Contraintes non negociables
 
 - **Stack 100% gratuite.** Toute dependance ou service payant est hors sujet ; le seul cout possible serait l'IA, d'ou la regle "regles d'abord".

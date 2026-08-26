@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { FilterLink } from '@/components/FilterLink'
 import { JobCard } from '@/components/JobCard'
 import { CATEGORY_OPTIONS, parseOption } from '@/lib/profile-options'
 import { createPublicClient } from '@/lib/supabase/server'
@@ -44,10 +45,10 @@ export default async function OffersPage({
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-10">
+    <main className="mx-auto w-full max-w-5xl px-5 pb-20 pt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">Toutes les offres</h1>
-        <p className="text-sm text-black/55 dark:text-white/55">
+        <h1 className="text-2xl font-semibold tracking-tight">Toutes les offres</h1>
+        <p className="text-sm text-muted">
           {total} offre{total > 1 ? 's' : ''}
           {category || remoteOnly ? ' correspondant à ce filtre' : ''}
         </p>
@@ -71,13 +72,13 @@ export default async function OffersPage({
       </div>
 
       {jobs && jobs.length > 0 ? (
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {jobs.map((job) => (
             <JobCard key={job.id} job={job} />
           ))}
         </div>
       ) : (
-        <p className="mt-10 text-sm text-black/55 dark:text-white/55">
+        <p className="mt-16 text-center text-sm text-muted">
           {error
             ? 'Les offres n’ont pas pu être chargées. Réessayez dans un instant.'
             : 'Aucune offre ne correspond à ce filtre pour le moment.'}
@@ -89,20 +90,20 @@ export default async function OffersPage({
           {page > 1 ? (
             <Link
               href={buildHref({ category: category ?? undefined, remoteOnly, page: page - 1 })}
-              className="underline underline-offset-4"
+              className="text-accent hover:underline underline-offset-4"
             >
               Page précédente
             </Link>
           ) : (
             <span />
           )}
-          <span className="text-black/55 dark:text-white/55">
+          <span className="text-muted">
             Page {page} sur {lastPage}
           </span>
           {page < lastPage ? (
             <Link
               href={buildHref({ category: category ?? undefined, remoteOnly, page: page + 1 })}
-              className="underline underline-offset-4"
+              className="text-accent hover:underline underline-offset-4"
             >
               Page suivante
             </Link>
@@ -134,19 +135,4 @@ function buildHref(state: { category?: string; remoteOnly?: boolean; page?: numb
 
   const query = params.toString()
   return query ? `/offres?${query}` : '/offres'
-}
-
-function FilterLink({ label, href, active }: { label: string; href: string; active: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={
-        active
-          ? 'rounded-full bg-black px-3 py-1 text-sm text-white dark:bg-white dark:text-black'
-          : 'rounded-full border border-black/15 px-3 py-1 text-sm text-black/70 hover:border-black/40 dark:border-white/20 dark:text-white/70 dark:hover:border-white/40'
-      }
-    >
-      {label}
-    </Link>
-  )
 }

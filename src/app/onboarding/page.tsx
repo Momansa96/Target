@@ -27,11 +27,11 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-6 py-12">
-      <h1 className="text-2xl font-semibold">
+    <main className="mx-auto w-full max-w-2xl px-5 pb-20 pt-12">
+      <h1 className="text-2xl font-semibold tracking-tight">
         {profile ? 'Votre profil' : 'Dites-nous ce que vous cherchez'}
       </h1>
-      <p className="mt-2 mb-10 text-sm text-black/60 dark:text-white/60">
+      <p className="mt-2 mb-10 text-sm text-muted">
         {profile
           ? 'Modifiez ces réponses quand vos envies changent : les offres suivront dès la prochaine sélection.'
           : 'Ces quatre réponses déterminent les offres qui vous seront poussées chaque matin.'}

@@ -10,6 +10,8 @@ interface RemoteOkEntry {
   date?: string
   url?: string
   apply_url?: string
+  company_logo?: string
+  logo?: string
   description?: string
   legal?: string
 }
@@ -56,6 +58,7 @@ export async function fetchRemoteOk(endpoint: string): Promise<RawJob[]> {
           contractType: null,
           level: null,
           originalUrl: url,
+          companyLogo: entry.company_logo?.trim() || entry.logo?.trim() || null,
           publishedAt: entry.date ?? null,
           rawTags: entry.tags ?? [],
           tagsAreCurated: false,

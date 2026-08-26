@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.15"
+    PostgrestVersion: "14.17"
   }
   graphql_public: {
     Tables: {
@@ -70,6 +70,7 @@ export type Database = {
         Row: {
           category: Database["public"]["Enums"]["job_category"]
           company: string | null
+          company_logo: string | null
           contract_type: Database["public"]["Enums"]["contract_type"] | null
           description: string | null
           fetched_at: string
@@ -87,6 +88,7 @@ export type Database = {
         Insert: {
           category: Database["public"]["Enums"]["job_category"]
           company?: string | null
+          company_logo?: string | null
           contract_type?: Database["public"]["Enums"]["contract_type"] | null
           description?: string | null
           fetched_at?: string
@@ -104,6 +106,7 @@ export type Database = {
         Update: {
           category?: Database["public"]["Enums"]["job_category"]
           company?: string | null
+          company_logo?: string | null
           contract_type?: Database["public"]["Enums"]["contract_type"] | null
           description?: string | null
           fetched_at?: string

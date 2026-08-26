@@ -64,6 +64,7 @@ export async function fetchJooble(apiKey: string, location: string): Promise<Raw
         contractType: null,
         level: null,
         originalUrl: link,
+        companyLogo: null,
         publishedAt: job.updated ?? null,
         rawTags: [],
         // Jooble ne fournit aucun tag : le champ reste vide, la question de sa
