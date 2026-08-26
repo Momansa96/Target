@@ -1,0 +1,43 @@
+name: Collecte des offres
+
+on:
+  schedule:
+    # 05h00 et 15h00 UTC, soit 06h00 et 16h00 au Benin (UTC+1). La collecte du
+    # matin precede l'envoi des notifications de 09h00 : l'ordre inverse
+    # pousserait chaque jour les offres de la veille.
+    - cron: '0 5,15 * * *'
+  workflow_dispatch:
+
+# Deux executions simultanees inserereaient les memes offres ; la contrainte
+# d'unicite les rattraperait, mais elles se disputeraient inutilement le quota
+# des sources.
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          # 24 et non 26 : le script s'appuie sur l'execution native du
+          # TypeScript, disponible depuis Node 23.6, et 24 est la version
+          # supportee au long cours.
+          node-version: '24'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm collect
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 
 import type { Database, JobInsert, RawJob, SourceRow } from './types.ts'
+import { createGroqCategorizer, type AiCategorizer } from './ai-fallback.ts'
 import { categorize } from './categorize.ts'
 import { fingerprint } from './fingerprint.ts'
 import { fetchJooble } from './sources/jooble.ts'
@@ -32,6 +33,23 @@ function requireEnv(name: string): string {
 const supabase = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 })
+
+/**
+ * Repli IA, actif seulement si une cle est fournie.
+ *
+ * Son absence n'interrompt pas la collecte : sans lui, les offres que les
+ * regles ne tranchent pas sont rejetees, exactement comme avant son
+ * introduction. Le journal le dit explicitement pour qu'une configuration
+ * oubliee ne passe pas pour un choix.
+ */
+function buildAiCategorizer(): AiCategorizer | null {
+  const apiKey = process.env.GROQ_API_KEY
+  if (!apiKey) {
+    console.warn('[collecte] GROQ_API_KEY absente : repli IA desactive, regles seules')
+    return null
+  }
+  return createGroqCategorizer(apiKey, process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile')
+}
 
 /**
  * Aiguillage source -> adaptateur, par domaine de l'URL enregistree.
@@ -68,13 +86,14 @@ async function main(): Promise<void> {
   if (error) throw new Error(`Lecture des sources impossible : ${error.message}`)
   if (!sources?.length) throw new Error('Aucune source active : rien a collecter')
 
+  const ia = buildAiCategorizer()
   let echecs = 0
   let insereesTotal = 0
 
   for (const source of sources) {
     try {
       const brutes = await fetchSource(source)
-      const { rows, rejetees } = prepare(brutes, source.id)
+      const { rows, rejetees, rattrapees } = await prepare(brutes, source.id, ia)
 
       // ignoreDuplicates avec onConflict sur fingerprint : la deduplication est
       // portee par la contrainte d'unicite de la base, pas par une lecture
@@ -91,7 +110,8 @@ async function main(): Promise<void> {
       insereesTotal += inserees
       console.log(
         `[collecte] source="${source.name}" recuperees=${brutes.length} ` +
-          `retenues=${rows.length} rejetees=${rejetees} inserees=${inserees}`,
+          `retenues=${rows.length} rejetees=${rejetees} rattrapees_ia=${rattrapees} ` +
+          `inserees=${inserees}`,
       )
 
       await supabase
@@ -109,20 +129,37 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`[collecte] terminee inserees=${insereesTotal} sources_en_echec=${echecs}`)
+  console.log(
+    `[collecte] terminee inserees=${insereesTotal} sources_en_echec=${echecs} ` +
+      `appels_ia=${ia?.callsMade() ?? 0}`,
+  )
 
   // Sortie non nulle des qu'une source echoue : un pipeline vert sur une
   // collecte partielle laisserait le feed vieillir sans que personne ne le voie.
   if (echecs > 0) process.exitCode = 1
 }
 
-function prepare(brutes: RawJob[], sourceId: string): { rows: JobInsert[]; rejetees: number } {
+async function prepare(
+  brutes: RawJob[],
+  sourceId: string,
+  ia: AiCategorizer | null,
+): Promise<{ rows: JobInsert[]; rejetees: number; rattrapees: number }> {
   const rows: JobInsert[] = []
   const vues = new Set<string>()
   let rejetees = 0
+  let rattrapees = 0
 
   for (const brute of brutes) {
-    const { category, stackTags, level } = categorize(brute)
+    const { category: parRegles, stackTags, level } = categorize(brute)
+
+    // Regles d'abord, IA seulement sur ce qu'elles ne tranchent pas : c'est
+    // l'ordre qui garde le cout a zero. L'inverser ferait appeler le modele sur
+    // chaque offre, dont les neuf dixiemes se resolvent gratuitement.
+    let category = parRegles
+    if (!category && ia) {
+      category = await ia.categorize(brute)
+      if (category) rattrapees++
+    }
 
     // Une offre non categorisable avec confiance est rejetee, jamais rangee
     // dans une categorie par defaut qui polluerait le feed de tous les profils.
@@ -154,7 +191,7 @@ function prepare(brutes: RawJob[], sourceId: string): { rows: JobInsert[]; rejet
     })
   }
 
-  return { rows, rejetees }
+  return { rows, rejetees, rattrapees }
 }
 
 await main()

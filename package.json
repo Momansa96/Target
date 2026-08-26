@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "collect": "node --env-file=.env.local scripts/collect/index.ts"
+    "collect": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/collect/index.ts",
+    "test": "node --test \"scripts/**/*.test.ts\""
   },
   "dependencies": {
     "@clerk/localizations": "^4.15.5",
@@ -26,5 +27,6 @@
     "eslint-config-next": "16.3.2",
     "tailwindcss": "^4",
     "typescript": "^5"
-  }
+  },
+  "type": "module"
 }

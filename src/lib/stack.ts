@@ -16,8 +16,12 @@ export const STACK_VOCABULARY: Record<string, string[]> = {
   'angular': ['angular'],
   'svelte': ['svelte', 'sveltekit'],
   'next.js': ['next.js', 'nextjs'],
-  'typescript': ['typescript', 'ts'],
-  'javascript': ['javascript', 'js'],
+  // Les abreviations de deux lettres sont ecartees : "js" matche a l'interieur
+  // de "node.js" et "vue.js", "ts" a l'interieur de tout fichier .ts. Toute
+  // offre Node se retrouvait taguee javascript, ce qui la faisait remonter pour
+  // des profils qui n'avaient pas coche Node.
+  'typescript': ['typescript'],
+  'javascript': ['javascript'],
   'node.js': ['node', 'node.js', 'nodejs'],
   'python': ['python'],
   'django': ['django'],
