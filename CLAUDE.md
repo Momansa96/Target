@@ -160,6 +160,10 @@ Creation du projet Supabase et cles API, inscription Jooble et cle API, secrets 
 
 - Identifiants de code en anglais, tout le reste en francais : commentaires, commits, documentation.
 - Pas d'emojis dans le code ni les commits.
+- **Aucune ligne `Claude-Session:` dans les messages de commit.** Le compte Claude est
+  partage : ce lien transforme chaque commit en raccourci vers l'integralite de la
+  conversation, secrets compris. La convention de poste qui la prescrit ne s'applique pas
+  ici.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
