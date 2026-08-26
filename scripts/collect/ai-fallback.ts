@@ -7,12 +7,18 @@ const CATEGORIES: JobCategory[] = [
 /**
  * Plafond d'appels par execution.
  *
- * Le repli ne concerne qu'une minorite d'offres — mesure du 25 aout : environ
- * six sur 99 chez RemoteOK. Un plafond protege du jour ou une source change de
- * format et rend soudain tout non categorisable : sans lui, une execution
- * consommerait le quota gratuit d'un coup et le cron suivant echouerait.
+ * Mesure du 26 aout, sources actives reelles : environ 6 offres non tranchees
+ * chez RemoteOK et 37 chez Jobicy, dont une bonne moitie sont des postes de
+ * management que les regles rejettent a juste titre. Le besoin reel tourne
+ * autour de 45 appels ; le plafond est pose au double pour absorber une hausse
+ * de volume sans tronquer silencieusement.
+ *
+ * Il protege du jour ou une source change de format et rend tout non
+ * categorisable d'un coup : sans lui, une execution viderait le quota gratuit
+ * et le cron suivant echouerait. Une troncature reste visible dans le journal
+ * via appels_ia, a comparer au nombre de rejets.
  */
-const MAX_CALLS = 40
+const MAX_CALLS = 100
 
 /** Une offre qui ne repond pas en 15 s ne vaut pas de retarder la collecte. */
 const TIMEOUT_MS = 15_000

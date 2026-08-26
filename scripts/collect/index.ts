@@ -4,6 +4,7 @@ import type { Database, JobInsert, RawJob, SourceRow } from './types.ts'
 import { createGroqCategorizer, type AiCategorizer } from './ai-fallback.ts'
 import { categorize } from './categorize.ts'
 import { fingerprint } from './fingerprint.ts'
+import { fetchJobicy } from './sources/jobicy.ts'
 import { fetchJooble } from './sources/jooble.ts'
 import { fetchRemoteOk } from './sources/remoteok.ts'
 import { fetchWeWorkRemotely } from './sources/we-work-remotely.ts'
@@ -65,6 +66,8 @@ async function fetchSource(source: SourceRow): Promise<RawJob[]> {
       return fetchRemoteOk(source.url)
     case 'weworkremotely.com':
       return fetchWeWorkRemotely(source.url)
+    case 'jobicy.com':
+      return fetchJobicy(source.url)
     case 'jooble.org': {
       const apiKey = process.env.JOOBLE_API_KEY
       if (!apiKey) {

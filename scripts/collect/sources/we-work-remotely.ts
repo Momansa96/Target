@@ -1,4 +1,5 @@
-import type { ContractType, RawJob } from '../types.ts'
+import type { RawJob } from '../types.ts'
+import { mapContractType } from '../contract.ts'
 import { decodeXmlEntities, stripHtml } from '../text.ts'
 
 /**
@@ -64,23 +65,6 @@ export async function fetchWeWorkRemotely(feedUrl: string): Promise<RawJob[]> {
 function extractTag(item: string, tag: string): string | null {
   const match = item.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))
   return match ? decodeXmlEntities(match[1].trim()) || null : null
-}
-
-/**
- * Le type WWR est international ; les valeurs de la base sont celles du droit
- * francais. "Full-Time" devient cdi faute de meilleure correspondance, ce qui
- * reste une approximation assumee : une offre distante aux Etats-Unis n'est pas
- * un contrat a duree indeterminee au sens francais. Un type inconnu reste
- * absent plutot que d'etre range par defaut.
- */
-function mapContractType(type: string | null): ContractType | null {
-  if (!type) return null
-  const value = type.toLowerCase()
-  if (value.includes('full-time') || value.includes('full time')) return 'cdi'
-  if (value.includes('contract') || value.includes('freelance')) return 'freelance'
-  if (value.includes('intern')) return 'stage'
-  if (value.includes('part-time') || value.includes('temporary')) return 'cdd'
-  return null
 }
 
 function parseDate(value: string | null): string | null {
