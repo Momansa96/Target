@@ -16,14 +16,21 @@ export function SiteHeader() {
           <span className="font-semibold tracking-tight">Balise</span>
         </Link>
 
-        <NavLink href="/offres">Offres</NavLink>
-        <Show when="signed-in">
-          <NavLink href="/pour-toi">Pour toi</NavLink>
-        </Show>
+        {/* Masques sous 640 px : mesure faite sur la production, l'en-tete
+            connecte demandait 449 px pour un ecran de 390. Ils reapparaissent
+            dans MobileNav, en bas d'ecran. */}
+        <span className="hidden sm:contents">
+          <NavLink href="/offres">Offres</NavLink>
+          <Show when="signed-in">
+            <NavLink href="/pour-toi">Pour toi</NavLink>
+          </Show>
+        </span>
 
         <div className="ml-auto flex items-center gap-3">
           <Show when="signed-in">
-            <NavLink href="/onboarding">Mon profil</NavLink>
+            <span className="hidden sm:contents">
+              <NavLink href="/onboarding">Mon profil</NavLink>
+            </span>
             <UserButton />
           </Show>
           <Show when="signed-out">
