@@ -28,5 +28,6 @@
     "tailwindcss": "^4",
     "typescript": "^5"
   },
-  "type": "module"
+  "type": "module",
+  "packageManager": "pnpm@10.18.2"
 }
