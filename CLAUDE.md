@@ -12,7 +12,10 @@ Le cahier des charges complet — modele de donnees, sources, algorithme de matc
 
 ## Etat du depot
 
-Scaffold Next.js 16.3.2 en place (TypeScript, Tailwind, App Router, `src/`, alias `@/*`). Base Supabase creee, liee et migree. Pas encore de tests ni de deploiement Vercel.
+Scaffold Next.js 16.3.2 en place (TypeScript, Tailwind, App Router, `src/`, alias `@/*`).
+Base Supabase creee, liee et migree. Collecte, feed public, profil, "Pour toi", PWA et
+envoi push ecrits et testes. **Pas encore de deploiement Vercel** : c'est le dernier
+verrou, et le push ne peut pas etre eprouve sans lui — un service worker exige HTTPS.
 
 ## Commandes
 
@@ -23,6 +26,10 @@ pnpm lint     # eslint
 pnpm test     # node --test sur scripts/**/*.test.ts
 pnpm collect  # collecte manuelle des offres
 ```
+
+`node scripts/generate-icons.ts` regenere les icones de la PWA depuis la couleur d'accent
+de `globals.css`. A rejouer si la palette change : les PNG sont commites, pas generes au
+build.
 
 `pnpm collect` lit `.env.local` puis `.env` via `--env-file-if-exists`, ce qui laisse la
 meme commande fonctionner en CI ou les variables viennent des secrets GitHub. Ne pas la
@@ -48,7 +55,7 @@ Trois briques qui vivent a des rythmes differents — ne pas les confondre :
 
 1. **Application Next.js (Vercel)** — feed public sans compte (SEO + decouverte), plus un dashboard "Pour toi" reserve aux comptes. **Identite : Clerk**, pas Supabase Auth — le cahier des charges dit encore l'inverse, c'est le code qui fait foi. Supabase ne reste que la base de donnees. `src/proxy.ts` porte `clerkMiddleware` (Next 16 a deprecie la convention `middleware.ts`, ne pas la reintroduire). PWA (manifest + service worker) requise pour le push.
 2. **Collecte (GitHub Actions, cron 2x/jour)** — script Node autonome : fetch des sources → parsing → fingerprint (titre+entreprise+url normalises) pour la dedup → categorisation → insertion dans Supabase. Tourne **hors** de l'app Next.js, avec ses propres secrets GitHub.
-3. **Envoi push (Vercel Cron, 1x/jour a 9h heure Benin)** — parcourt les profils, calcule les offres du jour, envoie via `web-push` aux `push_subscriptions`.
+3. **Envoi push (Vercel Cron, 1x/jour a 9h heure Benin)** — `src/app/api/cron/notifications/route.ts` parcourt les profils, calcule les offres du jour, envoie via `web-push` aux `push_subscriptions`. Declare dans `vercel.json` a `0 8 * * *` : les crons Vercel sont en UTC, et le Benin est a UTC+1 toute l'annee, sans heure d'ete a corriger.
 
 Le score de matching (`categorie` 50 pts + recouvrement de stack 40 pts + localisation/remote 10 pts) se calcule **a la volee cote serveur**, jamais stocke en base. Pas de table de score.
 
@@ -127,6 +134,76 @@ technologies dont ses trois ne doit pas etre penalisee pour les douze autres.
 milliers d'offres : il faudra preselectionner en base sur la categorie et le recouvrement
 de tags avant de scorer.
 
+## Notifications push
+
+Trois fichiers portent la chaine : `src/app/manifest.ts` (servi a `/manifest.webmanifest`),
+`public/sw.js` (le service worker, a la racine du site pour avoir la portee `/`) et
+`src/app/alertes/` (l'ecran d'activation). L'envoi vit dans
+`src/app/api/cron/notifications/route.ts`, la selection dans `src/lib/notifications.ts`.
+
+`src/proxy.ts` exclut de son matcher `manifest.webmanifest`, `sw.js` **et `api/cron`** :
+le cron s'authentifie par `CRON_SECRET` et n'a pas de session. L'y faire passer ferait
+dependre l'envoi quotidien de la disponibilite de Clerk, qu'il n'utilise pas — verifie en
+local, ou une `CLERK_SECRET_KEY` absente faisait repondre 500 a la route avant cette
+exclusion.
+
+**La permission ne se demande qu'au clic**, jamais au chargement : un navigateur qui voit
+`Notification.requestPermission()` arriver sans geste refuse d'office, et ce refus est
+definitif jusqu'a intervention dans les reglages du navigateur. L'enregistrement du worker,
+lui, se fait au chargement : il ne demande aucune permission.
+
+**Sur iOS, l'API Push n'existe pas tant que l'application n'est pas sur l'ecran d'accueil**
+(iOS 16.4+). Ce n'est pas un bug : `/alertes` detecte le cas et affiche la marche a suivre.
+C'est aussi pourquoi le layout declare `appleWebApp` et une `apple-touch-icon` — iOS ne lit
+pas le manifeste.
+
+`saveSubscription` ecrit avec la cle service_role alors que RLS l'autoriserait :
+`push_subscriptions.endpoint` est unique a l'echelle de la table, et un navigateur qui
+change de compte Clerk renvoie le **meme** endpoint. La ligne doit changer de proprietaire,
+ce qu'aucune politique ne peut faire. Sans cela, l'activation echouerait indefiniment sur
+une violation d'unicite invisible cote interface.
+
+Deux comportements a ne pas defaire :
+
+- **Un profil sans offre au-dessus du seuil ne recoit rien.** `buildDigest` renvoie `null`,
+  et le cron passe au suivant. Une notification quotidienne qui annonce zero offre apprend
+  a ignorer les suivantes.
+- **404 et 410 purgent l'abonnement.** C'est la seule facon de nettoyer la table : un
+  navigateur desinstalle ne previent personne. Les autres codes d'erreur sont journalises
+  sous `[notifications]` sans rien supprimer.
+
+Le worker n'a **pas** de gestionnaire `fetch`, donc pas de cache hors ligne : ni
+l'installation sur l'ecran d'accueil ni l'abonnement push n'en demandent, et un cache d'app
+shell mal invalide sert pendant des jours une interface morte pour afficher des offres
+perimees.
+
+**Limite connue** : `pushsubscriptionchange` n'est pas gere. Quand le navigateur renouvelle
+un abonnement de lui-meme, l'ancien endpoint meurt (purge au 410 suivant) et l'appareil
+reapparait comme « plus enregistre » sur `/alertes`, ou un clic suffit a le reactiver sans
+nouvelle demande de permission. A reprendre si le cas se revele frequent en usage reel.
+
+### Tester la chaine en local (procedure eprouvee)
+
+Un service worker exige HTTPS ou `localhost` ; le cron, lui, se declenche a la main. Cles
+VAPID jetables generees en memoire, jamais ecrites sur disque :
+
+```sh
+eval "$(node -e "const w=require('web-push');const k=w.generateVAPIDKeys();\
+console.log('export NEXT_PUBLIC_VAPID_PUBLIC_KEY='+k.publicKey);\
+console.log('export VAPID_PRIVATE_KEY='+k.privateKey)")"
+export VAPID_SUBJECT='mailto:test@example.com' CRON_SECRET='secret-de-test-local'
+pnpm dev
+
+# Dans un autre terminal :
+curl -s -o /dev/null -w '%{http_code}\n' localhost:3000/api/cron/notifications          # 401
+curl -s -H 'Authorization: Bearer secret-de-test-local' \
+  localhost:3000/api/cron/notifications   # {"offres":N,"notifies":0,...}
+```
+
+Verifie le 27 aout 2026 : 401 sans en-tete comme avec un mauvais secret, 200 et lecture
+reelle des offres avec le bon. Ce qui **ne** se teste pas ainsi : la delivrance effective
+d'une notification, qui demande un vrai appareil.
+
 ## Contraintes non negociables
 
 - **Stack 100% gratuite.** Toute dependance ou service payant est hors sujet ; le seul cout possible serait l'IA, d'ou la regle "regles d'abord".
@@ -155,6 +232,12 @@ Oublier Vercel laisse la production sur des cles revoquees.
 ## Taches manuelles (Mohamed, non automatisables)
 
 Creation du projet Supabase et cles API, inscription Jooble et cle API, secrets GitHub Actions et variables Vercel, generation des cles VAPID (`npx web-push generate-vapid-keys`), test reel des notifications sur Android, relecture d'un echantillon d'offres categorisees. Ne pas tenter de les contourner : signaler qu'elles bloquent et attendre.
+
+Bloquent aujourd'hui la mise en service du push, dans cet ordre : **cles VAPID**,
+**`CRON_SECRET`** (`openssl rand -hex 32`), **deploiement Vercel** avec ces variables, puis
+**test sur un Android reel**. Les trois premieres se posent dans les variables Vercel *et*
+dans `.env.local` pour le developpement ; les oublier cote Vercel laisse `/alertes` annoncer
+que les notifications ne sont pas configurees, en production.
 
 ## Conventions
 

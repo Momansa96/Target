@@ -24,6 +24,10 @@ export function MobileNav() {
           <Item href="/pour-toi" label="Pour toi">
             <path d="M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z" />
           </Item>
+          <Item href="/alertes" label="Alertes">
+            <path d="M6 9a6 6 0 0112 0c0 4 1.2 5.4 1.8 6H4.2C4.8 14.4 6 13 6 9z" />
+            <path d="M10 19a2 2 0 004 0" />
+          </Item>
           <Item href="/onboarding" label="Profil">
             <circle cx="12" cy="8" r="3.5" />
             <path d="M5.5 19a6.5 6.5 0 0113 0" />

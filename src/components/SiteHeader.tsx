@@ -29,6 +29,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-3">
           <Show when="signed-in">
             <span className="hidden sm:contents">
+              <NavLink href="/alertes">Alertes</NavLink>
               <NavLink href="/onboarding">Mon profil</NavLink>
             </span>
             <UserButton />

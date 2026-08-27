@@ -13,6 +13,10 @@ export const config = {
   matcher: [
     // Tout sauf les fichiers statiques : inutile de resoudre une session pour
     // servir une icone.
-    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    //
+    // api/cron en est exclu aussi : ces routes s'authentifient par CRON_SECRET
+    // et n'ont pas de session. Les faire passer par Clerk ferait dependre
+    // l'envoi quotidien de la disponibilite d'un service qu'il n'utilise pas.
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
