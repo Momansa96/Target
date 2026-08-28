@@ -27,9 +27,11 @@ pnpm test     # node --test sur scripts/**/*.test.ts
 pnpm collect  # collecte manuelle des offres
 ```
 
-`node scripts/generate-icons.ts` regenere les icones de la PWA depuis la couleur d'accent
-de `globals.css`. A rejouer si la palette change : les PNG sont commites, pas generes au
-build.
+`node scripts/generate-icons.ts` regenere les icones de la PWA **et `src/app/favicon.ico`**
+depuis la couleur d'accent de `globals.css`. A rejouer si la palette change : les fichiers
+sont commites, pas generes au build. Le favicon reprend les proportions de la marque de
+l'en-tete, pas celles reduites des icones PWA : la zone sure d'Android ne s'applique qu'aux
+icones redecoupees, et le motif reduit disparaitrait dans un onglet de 16 pixels.
 
 `pnpm collect` lit `.env.local` puis `.env` via `--env-file-if-exists`, ce qui laisse la
 meme commande fonctionner en CI ou les variables viennent des secrets GitHub. Ne pas la
